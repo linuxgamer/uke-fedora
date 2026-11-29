@@ -21,7 +21,7 @@ manager = "gdm"
 session = "gnome"
 packages = [
     "gdm", "gnome-shell", "gnome-session-wayland-session", "gnome-initial-setup",
-    "gnome-control-center", "gnome-settings-daemon", "gnome-console", "nautilus",
+    "gnome-control-center", "gnome-settings-daemon", "gnome-console", "nautilus", "gnome-software",
 ]
 
 [profiles.kde]
@@ -40,7 +40,7 @@ session = "phosh"
 packages = [
     "phosh", "phoc", "phosh-mobile-settings", "stevia-phosh-osk-provider",
     "gdm", "gnome-shell", "gnome-session-wayland-session", "gnome-initial-setup",
-    "gnome-control-center", "gnome-settings-daemon", "gnome-console", "nautilus",
+    "gnome-control-center", "gnome-settings-daemon", "gnome-console", "nautilus", "gnome-software",
 ]
 
 [profiles.tty]

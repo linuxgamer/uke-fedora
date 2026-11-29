@@ -1,0 +1,3 @@
+# The hall switch can report laptop mode on a bare Uke tablet.
+# Let libinput-based compositors infer touch mode from their input devices.
+SUBSYSTEM=="input", KERNEL=="event*", KERNELS=="hall-tablet-mode", ENV{LIBINPUT_IGNORE_DEVICE}="1"

@@ -26,6 +26,8 @@ pipewire
 pipewire-pulseaudio
 pipewire-utils
 wireplumber
+google-noto-color-emoji-fonts
+google-noto-sans-mono-vf-fonts
 
 # Inspect the tablet's input, USB and network interfaces from the console.
 evtest

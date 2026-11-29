@@ -1,0 +1,8 @@
+[org.gnome.desktop.a11y.applications]
+screen-keyboard-enabled=true
+
+[org.gnome.desktop.interface]
+monospace-font-name='Noto Sans Mono 11'
+
+[org.gnome.shell]
+enabled-extensions=['uke-brightness@uke-fedora']

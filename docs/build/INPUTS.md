@@ -1,10 +1,9 @@
 # Build inputs
 
-- Supply the Senemos core RPM specified in `kernel/senemos-prebuilt.json`. See the [dependency inventory](DEPENDENCIES.md) for the bring-up artifact's origin.
-- Use the reviewed stock `boot.img` from OS3.0.304.0.WOZMIXM. The wrapper verifies its SHA-256.
-- Supply the files pinned in `build/inputs/console-firmware.json` as ZIP entries. The bundle covers the GPU, both NT36532 panel variants, WCN6750 Wi-Fi and Bluetooth, the ADSP, the FS19xx speaker preset, the Forte speaker ACDB data, and the Global OS3.0.304.0 SSC inputs. The Forte file comes from `/odm/etc/acdbdata/Forte/Forte_acdb_cal.acdb` in the same stock ROM. Keep local inputs and blob-bearing outputs private during bring-up.
+- Download the Senemos core RPM and `console-firmware-iris.zip` from the [Tools release](https://github.com/linuxgamer/uke-fedora/releases/tag/tools). The builder verifies the [RPM pin](../../kernel/senemos-prebuilt.json) and [firmware entry pins](../../build/inputs/console-firmware.json). The firmware bundle covers the GPU, both NT36532 panel variants, WCN6750 Wi-Fi and Bluetooth, the ADSP, the FS19xx speaker preset, the Forte speaker ACDB data, the Global OS3.0.304.0 SSC inputs and Iris video firmware.
+- The builder records the Android boot and AVB metadata from Global OS3.0.304.0.WOZMIXM in `build/wrap_slot_a.py`. This is sufficient to construct the same slot-A image from Senemos. To verify a local copy of the pinned stock image, pass it as `--stock-boot`.
 
-For an Iris video test image, add the matching OEM `vpu30_2v.mbn` from OS3.0.304.0.WOZMIXM to the ZIP at `qcom/uke/vpu30_2v.mbn`. Its size and SHA-256 are pinned in `build/inputs/console-firmware.json`. The existing ZIP still builds an image without VPU firmware. [Legacy firmware packaging](https://github.com/linuxgamer/uke-linux-hardware-support/commit/2b14d5bffd) | [Hardware video checks](../rootfs/DESKTOPS.md#native-hardware-video)
+For a custom firmware ZIP, add the matching OEM `vpu30_2v.mbn` at `qcom/uke/vpu30_2v.mbn` to enable Iris. The builder also accepts bundles without this optional file. [Hardware video checks](../rootfs/DESKTOPS.md#native-hardware-video)
 
 For a Focus Keyboard test image, add the O81 `MCU_Upgrade.bin` from the keyboard PR's pinned kernel at ZIP entry `qcom/uke/nanosic/MCU_Upgrade.bin`. The builder verifies its size and SHA-256 and stages the bytes unchanged for the pinned Senemos Nanosic driver. The firmware stays local. [Keyboard PR](https://github.com/linuxgamer/uke-fedora/pull/26) | [Pinned firmware revision](https://github.com/linuxgamer/senemos-uke-kernel-mainline/commit/4a37b10832fac85abbb2e7e14b29c7322d164363)
 

@@ -2,11 +2,11 @@
 
 ## Image hardware requirements
 
-Aim for roughly the features demonstrated in upstream device tests. Use stock Fedora components where they cover the feature and keep the remaining Uke integration in this project. Use the upstream package sources to identify firmware requests, configuration and runtime helpers. A feature belongs in the candidate once its required pieces are present. Record actual support after the hardware session. [Upstream hardware results](https://github.com/MCC45TR/uke-linux#hardware-support) · [Upstream hardware integration](https://github.com/MCC45TR/uke-linux-hardware-support)
+The images use stock Fedora components with Uke-specific firmware, settings and helpers. The [release test status](../BRINGUP.md) records which features have hardware evidence. [Upstream hardware results](https://github.com/MCC45TR/uke-linux#hardware-support) · [Upstream hardware integration](https://github.com/MCC45TR/uke-linux-hardware-support)
 
 | Feature | What the candidate needs |
 | --- | --- |
-| Desktop and graphics | Start the first tablet test with the stock Fedora Plasma profile. All four graphical profiles use stock Fedora Mesa, the Senemos MSM graphics driver and the pinned GPU firmware. |
+| Desktop and graphics | All four graphical profiles use stock Fedora Mesa, the Senemos MSM graphics driver and the pinned GPU firmware. KDE’s KWin launcher selects the Adreno render node. |
 | Touch and input | Senemos `7.3.5-47` embeds native display overlays for Tianma and CSOT that bind the OEM Novatek node to its NT36532 module. The local firmware ZIP supplies both panel-specific files checked against the digests in that module. Use this kernel input path for the first candidate and verify panel selection and multitouch on hardware. |
 | Wi-Fi, Bluetooth and USB-C | The pinned kernel has WCN6750 Wi-Fi and Bluetooth drivers and USB-C support. The local ZIP supplies WPSS, the referenced global Wi-Fi board and regulatory data, and the Bluetooth MS12 firmware and NVM. Check controller address setup and dock functions on the tablet. |
 | Audio | The pinned Senemos RPM supplies the Qualcomm audio topology, ALSA profiles for speaker and DisplayPort playback and microphone capture, and WirePlumber rules. The local ZIP supplies the OEM ADSP, its split DTB firmware, and the FS19xx preset. The image uses stock Fedora ALSA, PipeWire, and WirePlumber. Playback and capture on the tablet remain part of the first desktop session. |
@@ -18,7 +18,7 @@ The slot-A wrapper keeps the stock Android bootloader path. Senemos adapts the b
 
 Camera capture, hibernation, and charging or speaker modes that still need upstream qualification can follow later. Include the boot and rootfs images together for host verification before the first tablet session. [Upstream hardware results](https://github.com/MCC45TR/uke-linux#hardware-support)
 
-### Audio checks for the first tablet session
+### Audio checks
 
 After desktop login, use `wpctl status --name` to identify the output and microphone node names. Start playback at a low volume.
 

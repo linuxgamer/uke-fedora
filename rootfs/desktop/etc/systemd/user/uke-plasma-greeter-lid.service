@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[Unit]
+Description=Delegate Plasma Login lid handling to the display helper
+BindsTo=plasma-login-kwin_wayland.service
+After=plasma-login-kwin_wayland.service
+ConditionUser=plasmalogin
+
+[Service]
+ExecStart=/usr/bin/systemd-inhibit --what=handle-lid-switch "--who=Plasma Login" "--why=Blank the greeter display" --mode=block /usr/bin/sleep infinity

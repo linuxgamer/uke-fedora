@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[Unit]
+Description=Delegate GNOME lid events to the display helper
+PartOf=gnome-session@gnome.target
+
+[Service]
+ExecStart=/usr/bin/systemd-inhibit --what=handle-lid-switch "--who=Uke GNOME" "--why=Blank the built-in screen when the cover closes" --mode=block /usr/bin/sleep infinity

@@ -1,0 +1,6 @@
+{
+  "uuid": "uke-brightness@uke-fedora",
+  "name": "Uke Automatic Brightness",
+  "description": "Keep the manual brightness range available while GNOME adjusts to ambient light.",
+  "shell-version": ["51"]
+}

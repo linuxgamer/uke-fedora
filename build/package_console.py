@@ -72,14 +72,7 @@ def overlay_files(source=OVERLAY):
 
 
 def profile_overlays(profile):
-    manager = PROFILES[profile].get("manager")
-    if manager == "plasmalogin":
-        return (OVERLAY / "plasma-common", OVERLAY / profile)
-    if profile == "phosh-gnome":
-        return (OVERLAY / "gdm-common", OVERLAY / "gnome", OVERLAY / profile)
-    if manager == "gdm":
-        return (OVERLAY / "gdm-common", OVERLAY / profile)
-    return (OVERLAY / profile,)
+    return (OVERLAY / "desktop", OVERLAY / profile)
 
 
 def overlay_destination(root, relative):
@@ -137,11 +130,11 @@ def prepare_root(root, firmware, work, profile, keyboard, helpers):
         "uke-clock-restore.service", "uke-clock-save.timer")
     for source in profile_overlays(profile):
         install_overlay(root, source, overlay_files(source))
-    if PROFILES[profile].get("manager") == "gdm":
-        schemas = root / "usr/share/glib-2.0/schemas"
-        # The staged tree is hard-linked to the cached Fedora base.
-        (schemas / "gschemas.compiled").unlink(missing_ok=True)
-        run("chroot", root, "/usr/bin/glib-compile-schemas", "--strict", "/usr/share/glib-2.0/schemas")
+    schemas = root / "usr/share/glib-2.0/schemas"
+    # The staged tree is hard-linked to the cached Fedora base.
+    # Fedora's GLib RPM trigger recompiles the overrides if schemas are added later.
+    (schemas / "gschemas.compiled").unlink(missing_ok=True)
+    run("chroot", root, "/usr/bin/glib-compile-schemas", "--strict", "/usr/share/glib-2.0/schemas")
     if profile == "tty" and keyboard is not None:
         binary = Path("usr/bin/buffyboard")
         install_overlay(root, keyboard, (path for path in sorted(keyboard.rglob("*")) if path.is_file()),

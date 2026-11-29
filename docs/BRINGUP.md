@@ -1,41 +1,28 @@
-# Preview status and release plan
+# Release status and tablet testing
 
-The rewrite is preparing a **multi-desktop preview led by Plasma Mobile and Phosh**. Advertise preview support for each profile and device combination after it passes the hardware checklist below. Keep the [legacy releases](https://github.com/linuxgamer/uke-fedora/releases) available during the transition.
+[Release 2](https://github.com/linuxgamer/uke-fedora/releases/tag/r2) offers two Fedora 45 images for the Xiaomi Pad 7 and POCO Pad X1 (`uke`). The hardware results below are from Xiaomi Pad 7 and identify the tested image or session. A rebuilt image needs its own clean-install and recovery checks.
 
 ## Preview status
 
-| Profile | Test status | Next hardware check |
+| Profile | Xiaomi Pad 7 evidence | Remaining checks |
 | --- | --- | --- |
-| **Plasma Mobile and desktop Plasma** | The `kde` image has both sessions. Tablet testing started in Plasma Mobile. An earlier desktop-only build passed setup, login, and cold boot on Xiaomi Pad 7. | Qualify both sessions on the same release image. |
-| **Phosh and GNOME** | The `phosh-gnome` image includes both sessions. Tablet testing is pending. | Complete touch-only setup and qualify both sessions on the same image. |
-| TTY | Host-verified Fedora 45 image with Buffyboard. | Check password setup and console typing using touch on the tablet. |
+| **KDE** | On a local build with the Release 2 kernel payload, touch-only setup worked and the same account switched between Plasma Mobile and desktop Plasma. Both sessions passed basic app and touch checks. Short suspend and touch or power-button wake were observed on local builds. | Repeat clean setup, cold boot, slot-A acknowledgement and both sessions on the downloadable revision. |
+| **Phosh + GNOME** | On a local rebuild, Phosh booted at 144 Hz and Stevia typed and followed text focus. GNOME testing also confirmed auto-rotation, the brightness slider with automatic brightness enabled, and opening and closing the cover while the panel was blanked. | Retest the exact downloadable pair. Phosh can fall back to 60 Hz when selecting 144 Hz and can lose a running app’s overview card. GNOME lid-only wake from system suspend still needs a matched kernel fix. [Phosh workarounds](rootfs/DESKTOPS.md#phosh-workarounds) |
+| **TTY** | The stand-alone Fedora 45 image with Buffyboard passed host checks. | Verify touch-only password setup, console typing and the transition to an installed graphical session. |
 
-The POCO Pad X1 shares the `uke` target. The hardware results here are from the Xiaomi Pad 7.
+POCO Pad X1 still needs a separate hardware pass. Camera capture, hibernation and offline charging remain outside Release 2 coverage.
 
-- **Verified in Plasma.** Hardware rendering, internal audio, Bluetooth, rotation, cover input, suspend-to-idle, automatic slot A acknowledgement, ext4 growth, and zram have live evidence. The PMIC restored time during an offline cold boot after the initial network sync. An earlier test verified native hardware video with the optional Iris firmware.
-- **Known issues.** LAN access from the PC can time out after idle on the tested access point. HTTPS worked after suspend, and an intermittent HTTPS and PackageKit timeout recovered on retry. The battery can discharge while connected to low-power USB even when the kernel reports Charging.
-- **Hardware still to qualify.** Focus Keyboard, stylus, docks, external displays, and the POCO variant have pending tests. Camera capture and offline charging remain outside this preview.
+- **Hardware checks on earlier images.** Plasma used Freedreno for native EGL and Xwayland GLX. Internal speakers, four-channel microphone capture, Bluetooth, rotation, ext4 growth, zram and slot-A acknowledgement were exercised. The PMIC restored the clock during an offline cold boot after the initial network sync. Native Iris H.264 and HEVC encode/decode and VP9 decode were tested with the optional firmware. The stand-alone VA-API RPM still needs installed playback testing.
+- **Known limitations.** On one access point, the PC lost LAN access to the tablet after idle while the tablet could still reach the internet. A Windows hotspot passed the same interval. A slow Discover launch recovered on retry. The battery can discharge on a low-power USB data port while the kernel reports Charging.
+- **Accessories.** Touch alignment across every orientation, stylus, docks and external displays still need coverage. Focus Keyboard validation requires a tester with the accessory.
 
-## Bring-up scope
+## Qualify an image
 
-- Use the old `uke-fedora` and MCC45TR's `uke-linux` checkouts only as code references. A tester reports success with `uke-fedora` R1 and newer commits. Record the exact build and device configuration when available.
-- Use the pinned Senemos source under `kernel/senemos/`. Keep port-specific kernel integration in `uke-fedora` and evaluate legacy kernel fixes individually.
-- Target Xiaomi Pad 7 and POCO Pad X1 with one `uke` image.
-- Install Fedora in `userdata` and boot from slot A. This wipes Android user data. Leave dual boot outside the initial scope and document how to return to stock.
-- Include a desktop in the first tablet candidate. Defer stable release planning until the image builds and boots reliably.
+1. Build from the source revision linked in the release or download one matched pair. Verify both image hashes, the filesystem and the boot identity on the host.
+2. Follow the [installation guide](INSTALL.md) on the hardware. Record the device model, firmware, image hashes, first boot, cold boot and slot-A acknowledgement. Preserve slot B.
+3. Use the [desktop checklist](TESTING.md#desktop-support-checklist) for each offered session. Record panel blanking and wake from system suspend separately. Test recovery and return to the matching stock ROM before declaring those paths verified.
 
-## First rewrite release
-
-1. Review firmware redistribution terms before publishing images. Keep restricted blobs out of public artifacts.
-2. Verify the exact release pair from a clean checkout using the documented inputs. Run the [installation and recovery steps](INSTALL.md) on the test device, including a return to the matching stock ROM before declaring that path tested.
-3. Qualify Plasma Mobile and Phosh first. Ship one KDE image (`kde`) and one Phosh and GNOME image (`phosh-gnome`) after their respective sessions pass on hardware. Keep images with pending checks labeled as test builds.
-4. List the known LAN timeout and escalate it if basic internet access, updates, or Wi-Fi reconnect after resume fail, or if the peer timeout reproduces on another network.
-
-- [Preview testing](TESTING.md)
 - [Remaining feature parity](PARITY.md)
-
-## Component docs
-
 - [Build and firmware inputs](build/README.md)
 - [Kernel source and updates](kernel/README.md)
 - [Root filesystem](rootfs/README.md)

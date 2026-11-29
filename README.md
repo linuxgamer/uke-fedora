@@ -14,6 +14,8 @@ A Fedora 45 port for the Xiaomi Pad 7 and POCO Pad X1 (`uke`). The Xiaomi Pad 7 
 
 Each ZIP contains the ready-to-install files. To switch between mobile and desktop modes, sign out and choose a session at the login screen. Both modes share your account and files.
 
+If an app disappears from the Phosh overview while still open, or the keyboard pops up when you open Settings, see the [Phosh workarounds](docs/rootfs/DESKTOPS.md#phosh-workarounds).
+
 Release 1 is the previous port. [Legacy branch](https://github.com/linuxgamer/uke-fedora/tree/legacy) · [Release 1](https://github.com/linuxgamer/uke-fedora/releases/tag/r1)
 
 ## Hardware support
@@ -45,6 +47,8 @@ Release 1 is the previous port. [Legacy branch](https://github.com/linuxgamer/uk
 - One download per desktop family, with mobile and desktop modes.
 - KDE sign-in uses hardware graphics. Closing the cover turns off the login screen, and opening it brings it back.
 - Larger controls and automatic rotation in Plasma. Discover can browse Fedora apps.
+- GNOME Software for Fedora apps, a readable default terminal font, and improved GNOME screen blanking and automatic brightness.
+- Shared desktop defaults in every image, including TTY, for desktops installed later.
 - Clock restoration on offline boots after the first network time sync.
 
 <details>
@@ -52,7 +56,7 @@ Release 1 is the previous port. [Legacy branch](https://github.com/linuxgamer/uk
 
 The rewrite builds on Senemos and uses a cached Python builder with stock Fedora packages and a checksum-pinned firmware bundle. Uke Debug supports SSH, an authenticated USB console, and TWRP recovery. [Upstream uke-linux](https://github.com/MCC45TR/uke-linux) · [Remaining feature parity](docs/PARITY.md)
 
-- [Build your own image](docs/build/README.md)
+- [Build your own image](docs/build/README.md) and download its inputs from the [Tools release](https://github.com/linuxgamer/uke-fedora/releases/tag/tools).
 - [Check release test status](docs/BRINGUP.md#preview-status)
 - [Test a desktop profile](docs/TESTING.md#desktop-support-checklist)
 

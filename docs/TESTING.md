@@ -13,8 +13,8 @@ Start from a clean install of the image you intend to qualify. Follow the [insta
 | Profile | Extra checks |
 | --- | --- |
 | Plasma Mobile | Check that it is preselected at sign-in. Use quick settings, the home gesture, and the task switcher. Check that the session resumes unlocked. Open Plasma Mobile Settings and search for a Fedora RPM in Discover. |
-| Phosh | Check which session GDM selects after first-run setup, and sign into Phosh. Open the overview and quick settings, and check that Stevia appears and types into an app. Phosh locks on suspend. Check that you can unlock by touch. |
-| GNOME | Sign out of Phosh, select GNOME from the GDM gear menu, and sign in with the same account. Test Activities, Quick Settings, the built-in keyboard, and display scaling. Sign back into Phosh without reflashing. |
+| Phosh | Check which session GDM selects after first-run setup. Launch Mobile Settings and check that its overview card stays available after 30 seconds. Check Stevia typing and manual opening with a home-bar long press. Try 144 → 60 → 144 Hz and record the resulting scale and refresh rate. Check that you can unlock by touch after suspend. [Known workarounds](rootfs/DESKTOPS.md#phosh-workarounds) |
+| GNOME | Sign out of Phosh, select GNOME from the GDM gear menu, and sign in with the same account. Test Activities, Quick Settings, Console rendering, the built-in keyboard and a search in GNOME Software. Check the slider with automatic brightness enabled. Check panel blanking and lid-only wake from suspend separately. Sign back into Phosh without reflashing. |
 | Desktop Plasma | Sign out of Plasma Mobile, select Plasma at login, and sign in with the same account. Check System Settings and Discover, then follow the [Plasma pre-preview test](#plasma-pre-preview-test) for power, lock, and display defaults. Sign back into Plasma Mobile without reflashing. |
 
 For the **TTY** profile, use tty1 to set the root password and sign in using Buffyboard. Enter `echo uke` and check symbols and backspace. Shut down, power back on, and sign in with touch again. Report a USB keyboard requirement if you need one to finish.

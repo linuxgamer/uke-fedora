@@ -1,6 +1,6 @@
 # uke-fedora project policies
 
-Draft for review. The [bring-up plan](BRINGUP.md) tracks work toward the first bootable port.
+The [release status](BRINGUP.md) records validated behavior and pending hardware checks.
 
 ## Repository and code
 

@@ -85,6 +85,8 @@ fastboot reboot
 
 Follow the setup screens to create an account. Connect to Wi-Fi once to set the clock. To switch between mobile and desktop, sign out and choose a session on the login screen. On Phosh + GNOME, select your account first to reveal the gear menu. Both sessions use the same account and files. [First-login details](rootfs/README.md)
 
+In Phosh, some apps can disappear from the overview while their windows are still open. The on-screen keyboard can also appear when you open GNOME Settings, before you tap a text field. The [Phosh workarounds](rootfs/DESKTOPS.md#phosh-workarounds) show how to restore the window’s Close button and, if you prefer, open the keyboard manually in Settings.
+
 ## Recover from a failed boot
 
 Record the last message or take a photo. If you previously verified TWRP on slot B, return to bootloader fastboot and run `fastboot set_active b` followed by `fastboot reboot recovery`. Use [Uke Debug](extra/README.md) to collect the Fedora journal if TWRP can mount it. Follow the [bug report guide](../.github/ISSUE_TEMPLATE/bug_report.md) and include the image profile and checksum.

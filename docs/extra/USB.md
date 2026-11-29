@@ -2,9 +2,11 @@
 
 ### USB capture from a running Fedora tablet
 
-If Wi-Fi is unreachable, connect the PC and tablet directly with a data cable. From Konsole on the tablet, run `sudo python3 /usr/libexec/uke-debug-usb.py` to start a password-protected serial login for the current boot. Earlier images can use `sudo modprobe g_serial && sudo systemctl start serial-getty@ttyGS0.service`.
+If Wi-Fi is unreachable, connect the PC and tablet directly with a data cable. From a terminal on the tablet, run `sudo python3 /usr/libexec/uke-debug-usb.py` to start a password-protected serial login for the current boot. Earlier images can use `sudo modprobe g_serial && sudo systemctl start serial-getty@ttyGS0.service`.
 
-Install the optional host dependency with `python -m pip install pyserial`. Run the following from an interactive PC terminal with your Fedora login. `auto` selects a single USB serial gadget. You can also pass a port such as `COM3` or `/dev/ttyACM0` explicitly.
+Install the optional host dependency with `python -m pip install pyserial`. In the Uke Debug GUI, fill in **USB serial login**, choose the diagnostics category and click **Run selected check**. For a screenshot, use **USB screenshot…**. Enter the Fedora password when prompted. For either the GUI or the command line, `auto` selects one connected USB serial gadget. You can enter a port such as `COM3` or `/dev/ttyACM0` explicitly.
+
+To capture diagnostics from an interactive PC terminal, run the following with your Fedora username.
 
 ```text
 python extra/uke_debug.py serial-check auto user all --output private/usb-capture.txt
@@ -17,3 +19,13 @@ If the tablet can still reach the router and the PC cannot connect, use the USB 
 ```text
 python extra/uke_debug.py serial-lan-recover auto user 192.0.2.2
 ```
+
+### Take a screenshot over USB
+
+Start USB debugging as above and sign in to the tablet desktop. Run the following from the PC terminal with the same Fedora login, then approve the tablet prompt if it appears.
+
+```text
+python extra/uke_debug.py serial-screenshot auto user private/tablet.png
+```
+
+Uke Debug saves a new PNG on the PC and reports its path in JSON. The tablet needs `gjs` and a desktop screenshot portal in the signed-in session. GNOME includes both, and USB capture was tested there. Other sessions depend on their installed portal.

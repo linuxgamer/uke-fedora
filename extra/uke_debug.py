@@ -2,6 +2,7 @@
 """Desktop and headless diagnostics for uke-fedora."""
 
 import argparse
+import base64
 import json
 import os
 import re
@@ -15,16 +16,19 @@ from pathlib import Path
 
 try:
     import tkinter as tk
-    from tkinter import filedialog, messagebox, ttk
+    from tkinter import filedialog, messagebox, simpledialog, ttk
     from tkinter.scrolledtext import ScrolledText
 except ImportError:
     tk = None
 
 from hardware_checks import FEATURES, UPSTREAM
+from serial_probe import detect_port, fetch_serial, recover_lan
 from tablet_probe import CHECKS
+from tablet_screenshot import MAX_PNG_BYTES
 
 
 PROBE = Path(__file__).with_name("tablet_probe.py")
+SCREENSHOT_PROBE = Path(__file__).with_name("tablet_screenshot.py")
 KEY = Path.home() / ".ssh" / "uke-debug-ed25519"
 PUBLIC_KEY = KEY.with_suffix(".pub")
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
@@ -56,16 +60,47 @@ def ssh(target, port, *, batch=False):
     return [*args, "--", host]
 
 
-def fetch(target, port, request):
+def fetch(target, port, request, *, probe=PROBE):
     limit = 180 if request == "All checks" else 105
     if request == "Live stats":
         limit = 12
     run = subprocess.run([*ssh(target, port, batch=True), "python3 - " + shlex.quote(request)],
-                         input=PROBE.read_text(encoding="utf-8"), text=True, encoding="utf-8",
+                         input=probe.read_text(encoding="utf-8"), text=True, encoding="utf-8",
                          errors="replace", capture_output=True, timeout=limit, creationflags=NO_WINDOW)
     if run.returncode:
         raise RuntimeError(run.stderr.strip() or run.stdout.strip() or f"SSH exited with status {run.returncode}.")
     return json.loads(run.stdout) if request == "Live stats" else run.stdout
+
+
+def save_screenshot(output, fetch_report):
+    if output.exists():
+        raise ValueError(f"Capture already exists: {output}")
+    if not output.parent.is_dir():
+        raise ValueError(f"Screenshot folder does not exist: {output.parent}")
+    report = json.loads(fetch_report())
+    if "error" in report:
+        raise RuntimeError(report["error"])
+    encoded = report.get("png", "")
+    if not isinstance(encoded, str) or len(encoded) > ((MAX_PNG_BYTES + 2) // 3) * 4:
+        raise ValueError("Invalid screenshot data from the tablet.")
+    png = base64.b64decode(encoded, validate=True)
+    if (not png.startswith(b"\x89PNG\r\n\x1a\n") or len(png) > MAX_PNG_BYTES
+            or not png.endswith(b"\x00\x00\x00\x00IEND\xaeB`\x82")):
+        raise ValueError("The screenshot is not a complete PNG.")
+    with output.open("xb") as file:
+        file.write(png)
+    return str(output.resolve())
+
+
+def ssh_screenshot(target, port, output):
+    return save_screenshot(output, lambda: fetch(target, port, "Screenshot", probe=SCREENSHOT_PROBE))
+
+
+def serial_screenshot(device, user, output, *, password=None):
+    return save_screenshot(output, lambda: fetch_serial(
+        device, user, "Screenshot", SCREENSHOT_PROBE.read_bytes(),
+        max_output=24 * 1024 * 1024, password=password,
+    ))
 
 
 def capture(args, timeout=15, *, cwd=None):
@@ -245,7 +280,9 @@ class Harness:
         self.live_timer = None
         self.target = tk.StringVar(value=target)
         self.port = tk.StringVar(value="22")
-        self.status = tk.StringVar(value="Enter your Fedora login and tablet IP address.")
+        self.usb_user = tk.StringVar(value=target.partition("@")[0] if "@" in target else "")
+        self.usb_port = tk.StringVar(value="auto")
+        self.status = tk.StringVar(value="Connect over SSH or start the tablet’s USB console.")
         self.metric = {name: tk.StringVar(value="—") for name in METRICS}
         self.reports = []
 
@@ -265,6 +302,18 @@ class Harness:
         ttk.Button(connection, text="Open shell", command=self.shell).pack(side="left", padx=3)
         self.live = ttk.Button(connection, text="Connect", command=self.toggle_live)
         self.live.pack(side="left", padx=3)
+        self.screenshot = ttk.Button(connection, text="Screenshot…", command=self.capture_screenshot)
+        self.screenshot.pack(side="left", padx=3)
+        usb = ttk.Frame(frame)
+        usb.pack(fill="x", pady=(7, 0))
+        ttk.Label(usb, text="USB serial login").pack(side="left")
+        ttk.Entry(usb, textvariable=self.usb_user, width=18).pack(side="left", padx=6)
+        ttk.Label(usb, text="Device").pack(side="left")
+        ttk.Entry(usb, textvariable=self.usb_port, width=15).pack(side="left", padx=6)
+        self.usb_run = ttk.Button(usb, text="Run selected check", command=self.usb_check)
+        self.usb_run.pack(side="left", padx=3)
+        self.usb_shot = ttk.Button(usb, text="USB screenshot…", command=lambda: self.capture_screenshot(use_usb=True))
+        self.usb_shot.pack(side="left", padx=3)
         ttk.Label(frame, textvariable=self.status, wraplength=780).pack(fill="x", pady=(5, 12))
 
         dashboard = ttk.Frame(frame)
@@ -288,6 +337,7 @@ class Harness:
         self.recovery = ttk.Button(controls, text="Pull TWRP logs…", command=self.recovery_logs)
         self.recovery.pack(side="left", padx=3)
         ttk.Button(controls, text="Save report…", command=self.save).pack(side="right")
+        self.capture_buttons = (self.run, self.tone, self.recovery, self.screenshot, self.usb_run, self.usb_shot)
 
         tabs = ttk.Notebook(frame)
         tabs.pack(fill="both", expand=True)
@@ -337,6 +387,58 @@ class Harness:
         if destination and self.pending is None:
             self.submit("TWRP capture", ("TWRP over USB", ""), recovery_report, destination)
 
+    def usb_login(self):
+        user = self.usb_user.get().strip()
+        if not user:
+            self.status.set("Enter the tablet’s Fedora username in USB serial login.")
+            return None
+        port = self.usb_port.get().strip() or "auto"
+        try:
+            device = detect_port() if port == "auto" else port
+        except (OSError, RuntimeError) as error:
+            self.status.set(str(error))
+            return None
+        password = simpledialog.askstring(
+            "Fedora USB login", f"Password for {user} on {device}", show="*", parent=self.window,
+        )
+        return None if password is None else (device, user, password)
+
+    def usb_check(self):
+        if self.pending is not None:
+            return
+        request = self.selection.get()
+        self.submit_usb(request, fetch_serial, request, PROBE.read_bytes())
+
+    def submit_usb(self, request, function, *args):
+        if self.pending is not None:
+            return False
+        self.cancel_timer()
+        login = self.usb_login()
+        if login is None:
+            self.schedule_live()
+            return False
+        device, user, password = login
+        self.tabs.select(self.diagnostics)
+        self.submit(request, (f"USB serial ({device})", ""), function, device, user, *args, password=password)
+        return True
+
+    def capture_screenshot(self, *, use_usb=False):
+        if self.pending is not None:
+            return
+        destination = filedialog.asksaveasfilename(
+            parent=self.window, title="Save tablet screenshot…", defaultextension=".png",
+            initialfile=f"uke-screenshot-{datetime.now():%Y%m%d-%H%M%S}.png", filetypes=[("PNG image", "*.png")],
+        )
+        if not destination or self.pending is not None:
+            return
+        if use_usb:
+            if not self.submit_usb("Screenshot", serial_screenshot, Path(destination)):
+                return
+        else:
+            endpoint = self.address()
+            self.submit("Screenshot", endpoint, ssh_screenshot, *endpoint, Path(destination))
+        self.status.set("Requesting a screenshot. Approve the prompt on the tablet if shown.")
+
     def toggle_live(self):
         if self.endpoint is not None:
             self.endpoint = None
@@ -369,12 +471,11 @@ class Harness:
             self.tabs.select(self.diagnostics)
         self.submit(request, endpoint, fetch, *endpoint, request)
 
-    def submit(self, request, endpoint, function, *args):
+    def submit(self, request, endpoint, function, *args, **kwargs):
         self.cancel_timer()
-        self.pending = (request, endpoint, self.executor.submit(function, *args))
-        self.run.state(["disabled"])
-        self.tone.state(["disabled"])
-        self.recovery.state(["disabled"])
+        self.pending = (request, endpoint, self.executor.submit(function, *args, **kwargs))
+        for button in self.capture_buttons:
+            button.state(["disabled"])
         if request != "Live stats":
             self.status.set(f"Running {request.lower()} on {endpoint[0]}…")
         self.window.after(100, self.finish)
@@ -385,9 +486,8 @@ class Harness:
             self.window.after(100, self.finish)
             return
         self.pending = None
-        self.run.state(["!disabled"])
-        self.tone.state(["!disabled"])
-        self.recovery.state(["!disabled"])
+        for button in self.capture_buttons:
+            button.state(["!disabled"])
         if request == "Live stats" and endpoint != self.endpoint:
             self.schedule_live()
             return
@@ -456,7 +556,7 @@ class Harness:
 
 def headless(args):
     try:
-        if args.action in ("stats", "check", "ssh-exec") and not args.target:
+        if args.action in ("stats", "check", "screenshot", "ssh-exec") and not args.target:
             raise ValueError("Pass --target user@address before the command.")
         if args.action == "devices":
             return {"devices": adb_devices()[1]}
@@ -464,14 +564,15 @@ def headless(args):
             return {"reference": UPSTREAM,
                     "features": [{"id": key, "check": group, "feature": label, "steps": steps}
                                  for key, group, label, steps in FEATURES]}
-        if args.action in ("serial-check", "serial-lan-recover"):
-            from serial_probe import detect_port, fetch_serial, recover_lan
-
+        if args.action in ("serial-check", "serial-lan-recover", "serial-screenshot"):
             if args.action == "serial-check" and args.output and args.output.exists():
                 raise ValueError(f"Capture already exists: {args.output}")
             device = detect_port() if args.device == "auto" else args.device
             if args.action == "serial-lan-recover":
                 return {"device": device, **recover_lan(device, args.user, args.pc_address)}
+            if args.action == "serial-screenshot":
+                path = serial_screenshot(device, args.user, args.output)
+                return {"device": device, "path": path}
             report = fetch_serial(device, args.user, CHECK_REQUESTS[args.check], PROBE.read_bytes())
             if args.output:
                 with args.output.open("x", encoding="utf-8") as destination:
@@ -480,6 +581,8 @@ def headless(args):
             return {"device": device, "check": args.check, "report": report}
         if args.action == "twrp-pull":
             return collect_recovery(args.destination)
+        if args.action == "screenshot":
+            return {"target": args.target, "path": ssh_screenshot(args.target, args.port, args.output)}
         if args.action == "stats":
             return {"target": args.target, "stats": fetch(args.target, args.port, "Live stats")}
         if args.action == "check":
@@ -518,6 +621,12 @@ def main():
     actions.add_parser("stats", help="read live tablet metrics over SSH")
     check = actions.add_parser("check", help="run diagnostics over SSH")
     check.add_argument("check", nargs="?", default="all", choices=CHECK_REQUESTS)
+    screenshot = actions.add_parser("screenshot", help="save a tablet screenshot over SSH")
+    screenshot.add_argument("output", type=Path, help="path to a new local PNG file")
+    serial_screenshot = actions.add_parser("serial-screenshot", help="save a tablet screenshot over USB serial")
+    serial_screenshot.add_argument("device", help="auto, or a serial port such as COM3 or /dev/ttyACM0")
+    serial_screenshot.add_argument("user", help="Fedora login name")
+    serial_screenshot.add_argument("output", type=Path, help="path to a new local PNG file")
     serial = actions.add_parser("serial-check", help="run diagnostics using Fedora's USB serial login")
     serial.add_argument("device", help="auto, or an explicit serial device such as COM3 or /dev/ttyACM0")
     serial.add_argument("user", help="Fedora login name")

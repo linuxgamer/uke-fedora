@@ -12,6 +12,10 @@ StartLimitIntervalSec=60
 StartLimitBurst=5
 
 [Service]
+# Suppress device-triggered starts while the graphical login is using the tablet.
+ExecCondition=/usr/bin/bash -c \
+    'case "$$(/usr/bin/systemctl show --property=ActiveState --value display-manager.service 2>/dev/null)" \
+    in active|activating|reloading|refreshing) exit 1;; esac'
 ExecStart=/usr/bin/buffyboard
 Restart=on-failure
 RestartSec=3s

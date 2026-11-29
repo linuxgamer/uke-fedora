@@ -1,8 +1,8 @@
 # Root filesystem
 
-Start from a Fedora Everything-style base and use stock Fedora packages for hardware services such as BlueZ and UPower. Keep device-specific files in `rootfs/`. Start with one device-support RPM if those files need independent COPR updates.
+The builder uses Fedora’s AArch64 repositories for the base root and stock hardware services such as BlueZ and UPower. The port keeps its device configuration and services in `rootfs/`.
 
-DNF composes the Fedora 45 AArch64 base from [the common package list](../../rootfs/packages.txt) and the selected [profile](../../rootfs/profiles.toml). The packager adds common configuration, any profile-specific files, local firmware, and matching Senemos modules and audio data. All profiles include DNF with the COPR plugin, NetworkManager, BlueZ, and the diagnostics tools `evtest`, `lsusb`, and `ip`.
+DNF composes the base from [the common package list](../../rootfs/packages.txt) and the selected [profile](../../rootfs/profiles.toml). The packager adds shared desktop defaults, profile-specific files, firmware and matching Senemos modules and audio data. All profiles include DNF with the COPR plugin, NetworkManager, BlueZ, and the diagnostics tools `evtest`, `lsusb`, and `ip`.
 
 | Build profile | First login |
 | --- | --- |

@@ -11,14 +11,28 @@ On x86_64, also install `qemu-user-static-aarch64` for RPM scriptlets and the ch
 
 If DNF times out fetching Fedora mirror lists on WSL2, try adding `ip_resolve=4` under `[main]` in the distro's `/etc/dnf/dnf.conf`. This resolved the timeouts on the Fedora 45 test instance.
 
-Run from the checkout with these three inputs.
+Download the pinned Senemos core RPM and `console-firmware-iris.zip` from the [Tools release](https://github.com/linuxgamer/uke-fedora/releases/tag/tools). Verify the downloads against its `SHA256SUMS` and place both files under `build/inputs/local/` in a checkout of the source revision linked in Release 2.
 
 ```sh
 sudo python3 build/build.py \
-  --senemos-rpm /path/to/senemos-uke-linux-kernel-mainline-core-7.3.5-47.fc46.aarch64.rpm \
-  --stock-boot build/inputs/local/boot.img \
-  --firmware-zip build/inputs/local/console-firmware.zip
+  --profile kde \
+  --senemos-rpm build/inputs/local/senemos-uke-linux-kernel-mainline-core-7.3.5-47.fc46.aarch64.rpm \
+  --firmware-zip build/inputs/local/console-firmware-iris.zip
 ```
 
 - [Build inputs](INPUTS.md)
 - [Build cache and disk use](CACHE.md)
+
+Use `--profile phosh-gnome` for the other Release 2 image. The builder prints the output folder for each profile. A fresh build downloads Fedora packages and pinned source submodules. Mirror updates can change the Fedora package versions in a new build.
+
+## Build the optional Iris VA-API package
+
+Initialize the same submodules and use the same Fedora build host as for the images.
+
+```sh
+sudo python3 build/build_vaapi.py
+```
+
+The builder uses the pinned upstream source and RPM spec in the hardware-support submodule. It writes the Fedora AArch64 RPM to `build/out/vaapi/` and prints its SHA-256. Use `--source-archive` with a local copy of the pinned tarball when building without access to the upstream download.
+
+Copy the RPM to the tablet and install it with `sudo dnf install ./uke-vaapi-v4l2-*.aarch64.rpm`. Use an image built with the optional Iris firmware. Install `libva-utils` to check automatic driver selection with `vainfo --display drm --device /dev/dri/renderD128`. The RPM is installed separately from the image and can be removed with `sudo dnf remove uke-vaapi-v4l2`.

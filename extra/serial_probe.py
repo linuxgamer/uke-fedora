@@ -17,6 +17,7 @@ LOGIN = rb"\blogin:[ \t]*\Z"
 PASSWORD = rb"\bPassword:[ \t]*\Z"
 SHELL = rb"(?:\blogin:|[#$])[ \t]*(?:\x1b\[\?2004h)?\Z"
 G_SERIAL = (0x0525, 0xA4A7)
+MAX_OUTPUT = 2 * 1024 * 1024
 
 LAN_RECOVERY = b"""
 import json
@@ -61,31 +62,32 @@ def detect_port():
     return ports[0]
 
 
-def expect(port, pattern, timeout):
+def expect(port, pattern, timeout, *, limit=MAX_OUTPUT, overlap=None):
     match_pattern = re.compile(pattern)
     deadline = time.monotonic() + timeout
     data = bytearray()
     while time.monotonic() < deadline:
+        start = 0 if overlap is None else max(0, len(data) - overlap)
         data.extend(port.read(port.in_waiting or 1))
-        if len(data) > 2 * 1024 * 1024:
-            raise RuntimeError("USB console output exceeded 2 MiB.")
-        if match := match_pattern.search(data):
+        if len(data) > limit:
+            raise RuntimeError(f"USB console output exceeded {limit // (1024 * 1024)} MiB.")
+        if match := match_pattern.search(data, start):
             return bytes(data[:match.start()]), match.group()
     raise RuntimeError("USB console did not respond in time.")
 
 
-def fetch_serial(device, user, request, source):
+def fetch_serial(device, user, request, source, *, max_output=MAX_OUTPUT, password=None):
     try:
         import serial
     except ImportError as error:
         raise RuntimeError("USB serial capture requires pyserial on the PC.") from error
     if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", user):
         raise ValueError("Enter a valid Fedora login name.")
-    if not sys.stdin.isatty():
-        raise RuntimeError("Run USB serial capture in an interactive terminal.")
-
     # Let the tester finish typing before starting Fedora's login timeout.
-    password = getpass(f"Fedora password for {user} over USB: ")
+    if password is None:
+        if not sys.stdin.isatty():
+            raise RuntimeError("Run USB serial capture in an interactive terminal.")
+        password = getpass(f"Fedora password for {user} over USB: ")
     if "\r" in password or "\n" in password:
         raise ValueError("The USB login expects a single-line password.")
 
@@ -114,7 +116,8 @@ def fetch_serial(device, user, request, source):
         for start in range(0, len(payload), 512):
             port.write(payload[start:start + 512] + b"\r")
         port.write(b".\r")
-        report, result = expect(port, rb"\r?\n" + marker + rb"-done-\d+\r?\n", 180)
+        report, result = expect(port, rb"\r?\n" + marker + rb"-done-\d+\r?\n", 180,
+                                limit=max_output, overlap=64)
         if not result.rstrip().endswith(b"-done-0"):
             raise RuntimeError("The Fedora diagnostic probe failed over USB.")
         return report.decode("utf-8", errors="replace").replace("\r\n", "\n").strip() + "\n"

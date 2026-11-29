@@ -81,7 +81,8 @@ def build_images(args):
     pin = json.loads(PIN.read_text())
     if args.senemos_rpm.name != pin["rpm"] or sha256(args.senemos_rpm) != pin["sha256"]:
         raise ValueError("RPM does not match the Senemos prebuilt pin")
-    if args.stock_boot.stat().st_size != BOOT_BYTES or sha256(args.stock_boot) != STOCK_SHA256:
+    if args.stock_boot is not None and (
+            args.stock_boot.stat().st_size != BOOT_BYTES or sha256(args.stock_boot) != STOCK_SHA256):
         raise ValueError("Stock image differs from the reviewed slot-A template")
     read_firmware(args.firmware_zip)
 
@@ -179,7 +180,7 @@ def build_images(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--senemos-rpm", required=True, type=Path)
-    parser.add_argument("--stock-boot", required=True, type=Path)
+    parser.add_argument("--stock-boot", type=Path, help="optionally verify the pinned stock boot template")
     parser.add_argument("--firmware-zip", required=True, type=Path)
     parser.add_argument("--profile", type=profile_name, choices=PROFILES, default=DEFAULT_PROFILE)
     parser.add_argument("--tty-keyboard-source", type=Path,

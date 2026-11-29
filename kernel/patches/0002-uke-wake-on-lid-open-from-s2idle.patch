@@ -1,0 +1,21 @@
+Subject: [PATCH] Input: qcom-smp2p-switch: wake from s2idle on lid open
+
+The selective ADSP interrupt remains active in s2idle. A valid lid-open
+interrupt activates the Hall wakeup source, but pm_wakeup_event() only
+holds the wakeup source active. The s2idle wait can continue until an
+unrelated wake IRQ arrives.
+
+Use a hard wakeup event for the already validated lid-open transition
+and retain the existing 500 ms wakeup-source hold.
+
+--- a/drivers/input/misc/qcom-smp2p-switch.c
++++ b/drivers/input/misc/qcom-smp2p-switch.c
+@@ -98,7 +98,7 @@ static int smp2p_switch_report(struct smp2p_switch *sw, int irq)
+ 	state = irq ? smp2p_switch_read(sw) : smp2p_switch_read_initial(sw);
+ 	if (state >= 0) {
+ 		if (irq == sw->open_irq && !state && device_may_wakeup(sw->dev))
+-			pm_wakeup_event(sw->dev, 500);
++			pm_wakeup_dev_event(sw->dev, 500, true);
+ 		input_report_switch(sw->input, sw->code, state);
+ 		input_sync(sw->input);
+ 	}
