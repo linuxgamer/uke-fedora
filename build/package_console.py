@@ -160,17 +160,21 @@ def build_pair(stage, slot_a_boot, firmware_zip, work, release, fedora_release,
                *, base_root=None, profile="tty", keyboard=None, helpers=None):
     pair = work / "pair"
     pair.mkdir()
-    boot = pair / "boot.img"
-    run("cp", "--reflink=auto", "--sparse=always", slot_a_boot, boot)
-    if boot.stat().st_size != BOOT_BYTES:
-        raise ValueError("Unexpected slot-A boot image size")
-    run("avbtool", "verify_image", "--image", boot)
+    images = {}
+    if slot_a_boot is not None:
+        boot = pair / "boot.img"
+        run("cp", "--reflink=auto", "--sparse=always", slot_a_boot, boot)
+        if boot.stat().st_size != BOOT_BYTES:
+            raise ValueError("Unexpected slot-A boot image size")
+        run("avbtool", "verify_image", "--image", boot)
+        kernel_digest = json.loads(PIN.read_text())["boot_kernel_sha256"]
+        boot_header = check_kernel(boot, kernel_digest)
+        boot_header.check_boot_id(kernel_digest)
+        if not boot_header.avb_footer:
+            raise ValueError("Slot-A boot image lacks its AVB footer")
+        images["boot_a"] = boot
+
     modules = Path("usr/lib/modules") / release
-    kernel_digest = json.loads(PIN.read_text())["boot_kernel_sha256"]
-    boot_header = check_kernel(boot, kernel_digest)
-    boot_header.check_boot_id(kernel_digest)
-    if not boot_header.avb_footer:
-        raise ValueError("Slot-A boot image lacks its AVB footer")
 
     root = work / "rootfs"
     if base_root is None:
@@ -203,7 +207,7 @@ def build_pair(stage, slot_a_boot, firmware_zip, work, release, fedora_release,
     raw.unlink()
     verify_sparse(userdata, size, raw_digest)
 
-    images = {"boot_a": boot, "userdata": userdata}
+    images["userdata"] = userdata
     manifest = {
         "target": "uke", "fedora_release": fedora_release, "profile": profile, "arch": "aarch64",
         "kernel_release": release, "userdata_logical_bytes": size,

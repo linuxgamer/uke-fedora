@@ -1,0 +1,86 @@
+name: Build Fedora rootfs
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Desktop profile
+        type: choice
+        options:
+          - kde
+          - phosh-gnome
+          - plasma
+          - gnome
+          - tty
+        default: kde
+        required: true
+      fedora_release:
+        description: Fedora release number
+        type: string
+        default: '45'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 55
+    env:
+      PROFILE: ${{ inputs.profile }}
+      FEDORA_RELEASE: ${{ inputs.fedora_release }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Fetch pinned build inputs
+        run: |
+          [[ "$FEDORA_RELEASE" =~ ^[0-9]{2,3}$ ]]
+          case "$PROFILE" in
+            kde|phosh-gnome|plasma|gnome|tty) ;;
+            *) echo "Unknown profile: $PROFILE" >&2; exit 1 ;;
+          esac
+          git submodule update --init --depth 1 -- \
+            rootfs/device-helpers/hardware-support rootfs/device-helpers/hexagonrpc
+          if [[ "$PROFILE" == tty ]]; then
+            git submodule update --init --recursive --depth 1 -- rootfs/tty/buffybox
+          fi
+          inputs=build/inputs/local
+          mkdir -p "$inputs"
+          rpm=$(jq -er '.rpm' kernel/senemos-prebuilt.json)
+          tools=https://github.com/linuxgamer/uke-fedora/releases/download/tools
+          curl --fail --location --retry 4 --output "$inputs/$rpm" "$tools/$rpm"
+          curl --fail --location --retry 4 --output "$inputs/console-firmware-iris.zip" \
+            "$tools/console-firmware-iris.zip"
+
+      - name: Build and verify rootfs
+        run: |
+          docker run --rm --privileged \
+            --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace \
+            --env PROFILE --env FEDORA_RELEASE \
+            registry.fedoraproject.org/fedora:45 bash -euo pipefail -c '
+              dnf5 -y install git-core python3 dnf5 rpm systemd systemd-udev \
+                e2fsprogs libselinux android-tools util-linux
+              for checkout in rootfs/device-helpers/hardware-support rootfs/device-helpers/hexagonrpc \
+                              rootfs/tty/buffybox rootfs/tty/buffybox/lvgl; do
+                git config --global --add safe.directory "$PWD/$checkout"
+              done
+              rpm=$(python3 -c "import json; print(json.load(open(\"kernel/senemos-prebuilt.json\"))[\"rpm\"])")
+              python3 build/build.py --rootfs-only --profile "$PROFILE" --fedora-release "$FEDORA_RELEASE" \
+                --senemos-rpm "build/inputs/local/$rpm" \
+                --firmware-zip build/inputs/local/console-firmware-iris.zip
+              cd "build/out/rootfs/$PROFILE"
+              sha256sum --check SHA256SUMS
+            '
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: uke-fedora-${{ inputs.fedora_release }}-${{ inputs.profile }}-rootfs
+          path: |
+            build/out/rootfs/${{ inputs.profile }}/userdata.img
+            build/out/rootfs/${{ inputs.profile }}/manifest.json
+            build/out/rootfs/${{ inputs.profile }}/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7

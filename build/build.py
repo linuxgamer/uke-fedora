@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Build a Fedora tablet image pair on Linux or WSL2."""
+"""Build Fedora tablet images on Linux or WSL2."""
 
 import argparse
 import hashlib
@@ -89,9 +89,9 @@ def build_images(args):
     release = pin["release"]
     profile = args.profile
     fedora = CACHE / f"fedora-{profile}"
-    output = BUILD / "out" / profile
+    output = BUILD / "out" / "rootfs" / profile if args.rootfs_only else BUILD / "out" / profile
     senemos = CACHE / "senemos-stage"
-    boot = CACHE / "slot-a"
+    boot = None if args.rootfs_only else CACHE / "slot-a"
     helpers = CACHE / "device-helpers"
     repo_dirs = ("/etc/yum.repos.d", "/etc/distro.repos.d", "/usr/share/dnf5/repos.d")
     repo_files = [Path("/etc/dnf/dnf.conf")]
@@ -100,7 +100,9 @@ def build_images(args):
     repository_key = build_key(args.fedora_release, files=[path for path in repo_files if path.is_file()])
     fedora_key = build_key(repository_key, profile, files=[BUILD / "compose_console.py", PACKAGE_LIST, PROFILE_LIST])
     kernel_key = build_key(files=[PIN, BUILD / "stage_senemos.py"])
-    boot_key = build_key(kernel_key, STOCK_SHA256, files=[BUILD / "wrap_slot_a.py", BUILD / "android_boot.py"])
+    boot_key = None if boot is None else build_key(
+        kernel_key, STOCK_SHA256, files=[BUILD / "wrap_slot_a.py", BUILD / "android_boot.py"],
+    )
     helper_revisions = tuple(map(source_revision, (HARDWARE_SOURCE, HEXAGON_SOURCE)))
     helpers_key = build_key(repository_key, helper_revisions, files=[
         BUILD / "device_helpers.py", BUILD / "compose_console.py", BUILD / "source_tree.py",
@@ -126,7 +128,7 @@ def build_images(args):
 
     def stage_pair(work):
         verify_payload(senemos, release)
-        return build_pair(senemos, boot / "boot.img", args.firmware_zip, work, release,
+        return build_pair(senemos, None if boot is None else boot / "boot.img", args.firmware_zip, work, release,
                           args.fedora_release, base_root=fedora / "rootfs", profile=profile,
                           keyboard=keyboard, helpers=helpers)
 
@@ -150,7 +152,8 @@ def build_images(args):
     cached_stage("Senemos payload", senemos, kernel_key, stage_senemos,
                  files=("boot/manifest", f"rootfs/usr/lib/modules/{release}/vmlinuz",
                         f"{AUDIO_STAGE}/usr/share/senemos/uke/{release}/microphone-layout.json"))
-    cached_stage("slot-A boot image", boot, boot_key, stage_boot, files=("boot.img",))
+    if boot is not None:
+        cached_stage("slot-A boot image", boot, boot_key, stage_boot, files=("boot.img",))
     helpers_generation = cached_stage(
         "Bluetooth, SSC and speaker helpers", helpers, helpers_key,
         lambda work: build_helpers(work, args.fedora_release, CACHE / "dnf" / args.fedora_release,
@@ -170,11 +173,12 @@ def build_images(args):
         files=[FIRMWARE_PIN,
                BUILD / "package_console.py", BUILD / "ext4_metadata.py", BUILD / "android_sparse.py"],
     )
-    cached_stage(
-        f"{profile} images", output, pair_key, stage_pair,
-        files=("boot.img", "userdata.img", "manifest.json", "SHA256SUMS"),
-    )
-    print(f"{profile} images: {output}", flush=True)
+    artifacts = ("userdata.img", "manifest.json", "SHA256SUMS")
+    if boot is not None:
+        artifacts = ("boot.img", *artifacts)
+    label = f"{profile} rootfs" if args.rootfs_only else f"{profile} images"
+    cached_stage(label, output, pair_key, stage_pair, files=artifacts)
+    print(f"{label}: {output}", flush=True)
 
 
 def main():
@@ -183,6 +187,8 @@ def main():
     parser.add_argument("--stock-boot", type=Path, help="optionally verify the pinned stock boot template")
     parser.add_argument("--firmware-zip", required=True, type=Path)
     parser.add_argument("--profile", type=profile_name, choices=PROFILES, default=DEFAULT_PROFILE)
+    parser.add_argument("--rootfs-only", action="store_true",
+                        help="build userdata.img and its manifest without wrapping boot.img")
     parser.add_argument("--tty-keyboard-source", type=Path,
                         help="use a local pinned BuffyBox archive for --profile tty")
     parser.add_argument("--fedora-release", default=FEDORA_RELEASE, help="default: %(default)s")

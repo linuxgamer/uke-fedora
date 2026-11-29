@@ -25,6 +25,12 @@ sudo python3 build/build.py \
 
 Use `--profile phosh-gnome` for the other Release 2 image. The builder prints the output folder for each profile. A fresh build downloads Fedora packages and pinned source submodules. Mirror updates can change the Fedora package versions in a new build.
 
+## Build just the root filesystem
+
+On GitHub, open **Actions → Build Fedora rootfs → Run workflow** and choose a desktop profile and Fedora release. The workflow downloads the pinned Tools release inputs and publishes `userdata.img`, `manifest.json` and `SHA256SUMS` as a run artifact for seven days. Fedora 45 is the release target.
+
+Locally, add `--rootfs-only` to the build command to generate the same files under `build/out/rootfs/<profile>/`. This skips wrapping the boot image. Use a matching Senemos slot-A boot image for tablet testing.
+
 ## Build the optional Iris VA-API package
 
 Initialize the same submodules and use the same Fedora build host as for the images.
