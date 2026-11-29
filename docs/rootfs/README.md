@@ -2,7 +2,7 @@
 
 The builder uses Fedora’s AArch64 repositories for the base root and stock hardware services such as BlueZ and UPower. The port keeps its device configuration and services in `rootfs/`.
 
-DNF composes the base from [the common package list](../../rootfs/packages.txt) and the selected [profile](../../rootfs/profiles.toml). The packager adds shared desktop defaults, profile-specific files, firmware and matching Senemos modules and audio data. All profiles include DNF with the COPR plugin, NetworkManager, BlueZ, and the diagnostics tools `evtest`, `lsusb`, and `ip`.
+DNF composes the base from [the common package list](../../rootfs/packages.txt) and the selected [profile](../../rootfs/profiles.toml), and installs the shared `uke-desktop-defaults` RPM. The packager adds profile-specific files, firmware and matching Senemos modules and audio data. The local Plasma Mobile Settings launcher remains an image overlay because it shadows Fedora’s launcher with the same desktop ID. All profiles include DNF with the COPR plugin, NetworkManager, BlueZ, and the diagnostics tools `evtest`, `lsusb`, and `ip`. [Build the desktop-defaults RPM](../build/README.md#build-the-desktop-defaults-rpm-separately)
 
 | Build profile | First login |
 | --- | --- |

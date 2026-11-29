@@ -127,8 +127,9 @@ def install_root(root, fedora_release, packages, rpm_cache=None, refresh=False):
         install_packages(root, fedora_release, packages, rpm_cache, refresh)
 
 
-def compose_root(root, fedora_release, rpm_cache=None, refresh=False, *, profile="tty"):
-    install_root(root, fedora_release, profile_packages(profile), rpm_cache, refresh)
+def compose_root(root, fedora_release, rpm_cache=None, refresh=False, *, profile="tty", local_rpms=()):
+    packages = [*profile_packages(profile), *[rpm.resolve() for rpm in local_rpms]]
+    install_root(root, fedora_release, packages, rpm_cache, refresh)
     subprocess.run(["systemctl", f"--root={root}", "mask", "qbootctl.service"], check=True)
     verify_root(root)
     configure_profile(root, profile)

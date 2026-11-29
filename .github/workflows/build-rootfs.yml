@@ -61,7 +61,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/workspace" --workdir /workspace \
             --env PROFILE --env FEDORA_RELEASE \
             registry.fedoraproject.org/fedora:45 bash -euo pipefail -c '
-              dnf5 -y install git-core python3 dnf5 rpm systemd systemd-udev \
+              dnf5 -y install git-core python3 dnf5 rpm rpm-build systemd systemd-udev \
                 e2fsprogs libselinux android-tools util-linux
               for checkout in rootfs/device-helpers/hardware-support rootfs/device-helpers/hexagonrpc \
                               rootfs/tty/buffybox rootfs/tty/buffybox/lvgl; do

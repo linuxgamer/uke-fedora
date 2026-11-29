@@ -71,8 +71,14 @@ def overlay_files(source=OVERLAY):
     return files
 
 
-def profile_overlays(profile):
-    return (OVERLAY / "desktop", OVERLAY / profile)
+def profile_overlays(profile, *, packaged_desktop=False):
+    desktop = OVERLAY / "desktop"
+    profile_source = OVERLAY / profile
+    desktop_files = overlay_files(desktop)
+    if packaged_desktop:
+        # The local launcher shadows Fedora's file with the same desktop ID.
+        desktop_files = [path for path in desktop_files if path.is_relative_to(desktop / "usr/local")]
+    return ((desktop, desktop_files), (profile_source, overlay_files(profile_source)))
 
 
 def overlay_destination(root, relative):
@@ -94,7 +100,7 @@ def install_overlay(root, source, files, *, executables=()):
             destination.chmod(0o755 if path.relative_to(source) in executables else 0o644)
 
 
-def prepare_root(root, firmware, work, profile, keyboard, helpers):
+def prepare_root(root, firmware, work, profile, keyboard, helpers, packaged_desktop):
     if not (root / "usr/lib64/security/pam_systemd.so").is_file():
         raise ValueError("Fedora systemd PAM session module is missing")
     if PROFILES[profile].get("manager") == "plasmalogin":
@@ -128,8 +134,8 @@ def prepare_root(root, firmware, work, profile, keyboard, helpers):
         raise ValueError("The generic qbootctl service must be masked")
     run("systemctl", f"--root={root}", "enable", "uke-slot-success.service", "chronyd.service",
         "uke-clock-restore.service", "uke-clock-save.timer")
-    for source in profile_overlays(profile):
-        install_overlay(root, source, overlay_files(source))
+    for source, paths in profile_overlays(profile, packaged_desktop=packaged_desktop):
+        install_overlay(root, source, paths)
     schemas = root / "usr/share/glib-2.0/schemas"
     # The staged tree is hard-linked to the cached Fedora base.
     # Fedora's GLib RPM trigger recompiles the overrides if schemas are added later.
@@ -157,7 +163,7 @@ def prepare_root(root, firmware, work, profile, keyboard, helpers):
 
 
 def build_pair(stage, slot_a_boot, firmware_zip, work, release, fedora_release,
-               *, base_root=None, profile="tty", keyboard=None, helpers=None):
+               *, base_root=None, profile="tty", keyboard=None, helpers=None, packaged_desktop=False):
     pair = work / "pair"
     pair.mkdir()
     images = {}
@@ -189,7 +195,7 @@ def build_pair(stage, slot_a_boot, firmware_zip, work, release, fedora_release,
     root.chmod(0o755)
     audio = stage / AUDIO_STAGE
     install_overlay(root, audio, (path for path in sorted(audio.rglob("*")) if not path.is_dir()))
-    prepare_root(root, read_firmware(firmware_zip), work, profile, keyboard, helpers)
+    prepare_root(root, read_firmware(firmware_zip), work, profile, keyboard, helpers, packaged_desktop)
     size = root_bytes(profile)
     raw = work / "userdata.raw.img"
     with raw.open("xb") as stream:

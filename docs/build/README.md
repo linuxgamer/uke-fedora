@@ -3,7 +3,7 @@
 Use a Fedora Linux build host or a Fedora distro under WSL2. In WSL2, put the checkout on the Linux filesystem so the builder can preserve Linux metadata and use hard links for staging. Use Python 3.12 or newer and build as root.
 
 ```sh
-sudo dnf5 install git-core python3 dnf5 rpm systemd e2fsprogs libselinux android-tools
+sudo dnf5 install git-core python3 dnf5 rpm rpm-build systemd systemd-udev e2fsprogs libselinux android-tools
 git submodule update --init --recursive --depth 1
 ```
 
@@ -30,6 +30,16 @@ Use `--profile phosh-gnome` for the other Release 2 image. The builder prints th
 On GitHub, open **Actions → Build Fedora rootfs → Run workflow** and choose a desktop profile and Fedora release. The workflow downloads the pinned Tools release inputs and publishes `userdata.img`, `manifest.json` and `SHA256SUMS` as a run artifact for seven days. Fedora 45 is the release target.
 
 Locally, add `--rootfs-only` to the build command to generate the same files under `build/out/rootfs/<profile>/`. This skips wrapping the boot image. Use a matching Senemos slot-A boot image for tablet testing.
+
+## Build the desktop-defaults RPM separately
+
+The image builder builds and installs `uke-desktop-defaults` into every Fedora profile. To produce the binary RPM and its matching source RPM separately, run this on a Fedora build host.
+
+```sh
+python3 build/build_desktop_rpm.py
+```
+
+The RPMs and their printed SHA-256 hashes are under `build/out/desktop-rpm/`. To adopt the defaults on an existing image, copy the noarch RPM to the tablet and run `sudo dnf install ./uke-desktop-defaults-*.noarch.rpm`. Files shipped under `/etc` keep their existing paths. RPM preserves local edits and may leave the vendor copy next to them as an `.rpmnew` file.
 
 ## Build the optional Iris VA-API package
 

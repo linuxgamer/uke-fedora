@@ -15,6 +15,7 @@ import tempfile
 import uuid
 import zipfile
 
+from build_desktop_rpm import LICENSE, SPEC, build_desktop_rpm, desktop_payload
 from compose_console import DEFAULT_PROFILE, FEDORA_RELEASE, PACKAGE_LIST, PROFILE_LIST, PROFILES, compose_root, profile_name
 from device_helpers import BINARIES, HARDWARE_SOURCE, HEXAGON_SOURCE, SPEAKER_SOURCE, UNITS, build_helpers
 from package_console import (FIRMWARE_PIN, HELPERS_OVERLAY, OVERLAY, PROJECT,
@@ -98,7 +99,12 @@ def build_images(args):
     for directory in repo_dirs:
         repo_files.extend(sorted(Path(directory).glob("*.repo")))
     repository_key = build_key(args.fedora_release, files=[path for path in repo_files if path.is_file()])
-    fedora_key = build_key(repository_key, profile, files=[BUILD / "compose_console.py", PACKAGE_LIST, PROFILE_LIST])
+    desktop_files = [(path.relative_to(OVERLAY).as_posix(), sha256(path)) for path in desktop_payload()]
+    fedora_key = build_key(
+        repository_key, profile, desktop_files,
+        files=[BUILD / "compose_console.py", BUILD / "build_desktop_rpm.py", SPEC, LICENSE,
+               PACKAGE_LIST, PROFILE_LIST],
+    )
     kernel_key = build_key(files=[PIN, BUILD / "stage_senemos.py"])
     boot_key = None if boot is None else build_key(
         kernel_key, STOCK_SHA256, files=[BUILD / "wrap_slot_a.py", BUILD / "android_boot.py"],
@@ -122,15 +128,16 @@ def build_images(args):
 
     def stage_fedora(work):
         result = work / "stage"
+        desktop_rpm, = build_desktop_rpm(work, args.fedora_release)
         compose_root(result / "rootfs", args.fedora_release, CACHE / "dnf" / args.fedora_release,
-                     args.refresh_fedora, profile=profile)
+                     args.refresh_fedora, profile=profile, local_rpms=(desktop_rpm,))
         return result
 
     def stage_pair(work):
         verify_payload(senemos, release)
         return build_pair(senemos, None if boot is None else boot / "boot.img", args.firmware_zip, work, release,
                           args.fedora_release, base_root=fedora / "rootfs", profile=profile,
-                          keyboard=keyboard, helpers=helpers)
+                          keyboard=keyboard, helpers=helpers, packaged_desktop=True)
 
     keyboard = None
     keyboard_key = None
@@ -165,8 +172,8 @@ def build_images(args):
     generation = cached_stage(f"Fedora {profile} root", fedora, fedora_key, stage_fedora,
                               refresh=args.refresh_fedora, files=("rootfs/etc/os-release", "rootfs/etc/shadow"))
     overlays = [*overlay_files(), *overlay_files(HELPERS_OVERLAY)]
-    for source in profile_overlays(profile):
-        overlays.extend(overlay_files(source))
+    for _, paths in profile_overlays(profile, packaged_desktop=True):
+        overlays.extend(paths)
     overlay = [(path.relative_to(OVERLAY).as_posix(), sha256(path)) for path in overlays]
     pair_key = build_key(
         generation, boot_key, helpers_generation, keyboard_key, sha256(args.firmware_zip), overlay,
