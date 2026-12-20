@@ -1,0 +1,12 @@
+[Unit]
+Description=Initialize QTEE secure filesystem directories
+DefaultDependencies=no
+After=local-fs.target
+Before=qteesupplicant.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/sfs_config
+
+[Install]
+WantedBy=multi-user.target
