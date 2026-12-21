@@ -1,0 +1,15 @@
+[Unit]
+Description=Uke keyboard TrustZone authentication (genuine devauth token)
+Requires=qteesupplicant.service
+After=qteesupplicant.service
+ConditionPathExists=/dev/nanosic_auth
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/uke-keyboard-auth
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
