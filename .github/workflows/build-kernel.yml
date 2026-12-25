@@ -36,9 +36,17 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y --no-install-recommends \
             clang llvm lld make bc bison flex perl openssl libssl-dev \
-            libncurses-dev libelf-dev dtc libfdt-dev git ccache xz-utils \
+            libncurses-dev libelf-dev git ccache xz-utils \
             tar cpio gzip kmod jq rsync file build-essential \
-            libncursesw5-dev zstd
+            libncursesw5-dev zstd || true
+          # dtc may ship under a different name on this archive
+          sudo apt-get install -y --no-install-recommends dtc || \
+            sudo apt-get install -y --no-install-recommends device-tree-compiler || true
+          sudo apt-get install -y --no-install-recommends libfdt-dev || true
+          echo "=== tool check ==="
+          for t in clang llvm ld.lld make bc bison flex perl dtc gcc git jq ccache; do
+            command -v "$t" >/dev/null && echo "OK $t" || echo "MISSING $t"
+          done
 
       - name: Set up ccache cache
         uses: actions/cache@v4
