@@ -1,0 +1,129 @@
+name: Build Uke kernel 7.3.1-107 + NPU stack
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ dev ]
+    paths:
+      - 'kernel/**'
+      - '.github/workflows/build-kernel.yml'
+
+# Ubuntu ARM runner for native arm64 builds. Falls back to ubuntu-latest
+# (clang cross-compiles arm64 identically) if no self-hosted ARM runner is
+# registered for this repo.
+jobs:
+  build:
+    runs-on: ${{ vars.UKE_RUNNER && format('{0}', vars.UKE_RUNNER) || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    env:
+      ARCH: arm64
+      LLVM: 1
+      LLVM_IAS: 1
+      CC: clang
+      CLANG_TRIPLE: aarch64-linux-gnu-
+      KREL: 7.3.1-107
+      SRC_TAR: linux-7.3.1.tar.xz
+      SRC_URL: https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.3.1.tar.xz
+      SRC_SHA256: fa595aad93734f829c963c2a90ef7c3673224fd7fdae7b49406e397cde2de231
+    steps:
+      - name: Checkout repo (patches + exact config)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            clang llvm lld make bc bison flex perl openssl libssl-dev \
+            libncurses-dev libelf-dev dtc libfdt-dev git ccache xz-utils \
+            tar cpio gzip kmod jq rsync file build-essential \
+            libncursesw5-dev zstd
+
+      - name: Set up ccache cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/ccache
+          key: ccache-kernel-731-${{ runner.os }}-${{ hashFiles('kernel/config-7.3.1-107') }}
+          restore-keys: |
+            ccache-kernel-731-${{ runner.os }}-
+
+      - name: Download & verify exact 7.3.1 upstream source
+        run: |
+          curl -fsSL -o "$SRC_TAR" "$SRC_URL"
+          echo "$SRC_SHA256  $SRC_TAR" | sha256sum -c -
+          tar -xJf "$SRC_TAR"
+
+      - name: Apply exact senemos 7.3.1 adaptation patch series (127 patches)
+        run: |
+          cd linux-7.3.1
+          git init -q -b senemos
+          git -c user.email='build@uke' -c user.name='uke' add -A
+          git -c user.email='build@uke' -c user.name='uke' commit -q -m 'base linux-7.3.1'
+          cp -r ../kernel/patches patches
+          fail=0
+          while IFS= read -r p; do
+            [ -z "$p" ] && continue
+            if git apply --check "patches/$p" >/dev/null 2>&1; then
+              git apply "patches/$p" || { echo "APPLY FAIL: $p"; fail=1; break; }
+            else
+              echo "CHECK FAIL: $p"; fail=1; break
+            fi
+          done < patches/series
+          test "$fail" -eq 0 || exit 1
+          git -c user.email='build@uke' -c user.name='uke' add -A
+          git -c user.email='build@uke' -c user.name='uke' commit -q -m 'apply 127 senemos 7.3.1 adaptation patches'
+          rm -rf patches
+
+      - name: Install exact running config (keyboard/speaker preserved, NPU added)
+        run: |
+          cp kernel/config-7.3.1-107 linux-7.3.1/.config
+          # Force no initramfs build (matches deployed image; avoids missing firmware path)
+          sed -i 's|^CONFIG_INITRAMFS_SOURCE=.*|CONFIG_INITRAMFS_SOURCE=""|' linux-7.3.1/.config
+          # Stage nanosic firmware required by CONFIG_EXTRA_FIRMWARE
+          install -d linux-7.3.1/firmware/nanosic
+          cp /dev/null linux-7.3.1/firmware/nanosic/.keep 2>/dev/null || true
+
+      - name: Configure (olddefconfig, no new features)
+        run: |
+          cd linux-7.3.1
+          make ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang olddefconfig >/dev/null
+          make -s ARCH=arm64 LLVM=1 kernelrelease
+
+      - name: Build Image + DTB + modules (ccache)
+        run: |
+          export CCACHE_DIR=/tmp/ccache
+          export CCACHE_COMPRESS=1
+          export CCACHE_MAXSIZE=4G
+          JOBS=$(nproc); [ "$JOBS" -gt 8 ] && JOBS=8
+          cd linux-7.3.1
+          make ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang -j"$JOBS" \
+            Image qcom/sm7675-xiaomi-uke.dtb dtbs modules CCACHE_DIR=/tmp/ccache
+
+      - name: Collect build artifacts
+        run: |
+          mkdir -p /home/UKE/uke-artifacts
+          cd linux-7.3.1
+          cp arch/arm64/boot/Image /home/UKE/uke-artifacts/Image-7.3.1-107-npu
+          cp arch/arm64/boot/dts/qcom/sm7675-xiaomi-uke.dtb /home/UKE/uke-artifacts/sm7675-xiaomi-uke-7.3.1-107-npu.dtb
+          cp .config /home/UKE/uke-artifacts/config-7.3.1-107-npu
+          cp System.map /home/UKE/uke-artifacts/System.map-7.3.1-107-npu
+          # modules
+          find . -name '*.ko' -o -name '*.ko.zst' | while read m; do
+            d="/home/UKE/uke-artifacts/modules/$(dirname "$m")"
+            mkdir -p "$d"
+            cp "$m" "$d/"
+          done
+          ls -la /home/UKE/uke-artifacts/
+
+      - name: Upload kernel artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: uke-kernel-7.3.1-107-npu
+          path: /home/UKE/uke-artifacts/
+          retention-days: 7
+
+      - name: Report kernel release
+        run: |
+          echo "BUILD KREL: 7.3.1-107-npu"
+          echo "Artifacts: /home/UKE/uke-artifacts/"
