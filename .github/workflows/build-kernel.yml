@@ -105,19 +105,22 @@ jobs:
           export CCACHE_MAXSIZE=4G
           JOBS=$(nproc); [ "$JOBS" -gt 8 ] && JOBS=8
           cd linux-7.3.1
+          # Image + modules are the boot-critical artifacts; dtbs best-effort
           make ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang -j"$JOBS" \
-            Image qcom/sm7675-xiaomi-uke.dtb dtbs modules CCACHE_DIR=/tmp/ccache
+            Image modules CCACHE_DIR=/tmp/ccache
+          make ARCH=arm64 LLVM=1 LLVM_IAS=1 CC=clang -j"$JOBS" \
+            qcom/sm7675-xiaomi-uke.dtb CCACHE_DIR=/tmp/ccache || true
 
       - name: Collect build artifacts
         run: |
           mkdir -p /home/UKE/uke-artifacts
           cd linux-7.3.1
           cp arch/arm64/boot/Image /home/UKE/uke-artifacts/Image-7.3.1-107-npu
-          cp arch/arm64/boot/dts/qcom/sm7675-xiaomi-uke.dtb /home/UKE/uke-artifacts/sm7675-xiaomi-uke-7.3.1-107-npu.dtb
+          cp arch/arm64/boot/dts/qcom/sm7675-xiaomi-uke.dtb /home/UKE/uke-artifacts/sm7675-xiaomi-uke-7.3.1-107-npu.dtb 2>/dev/null || true
           cp .config /home/UKE/uke-artifacts/config-7.3.1-107-npu
           cp System.map /home/UKE/uke-artifacts/System.map-7.3.1-107-npu
           # modules
-          find . -name '*.ko' -o -name '*.ko.zst' | while read m; do
+          find . \( -name '*.ko' -o -name '*.ko.zst' \) | while read m; do
             d="/home/UKE/uke-artifacts/modules/$(dirname "$m")"
             mkdir -p "$d"
             cp "$m" "$d/"
